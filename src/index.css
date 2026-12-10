@@ -88,3 +88,17 @@ header { display: flex; justify-content: space-between; align-items: center; }
 .board-row .taps { font-variant-numeric: tabular-nums; font-weight: 800; }
 .myrank { margin-top: .8rem; padding: .5rem .8rem; border-radius: 10px; background: linear-gradient(90deg, #ff7a3d44, #7c5cff44); font-weight: 900; text-align: center; }
 .screen .board { position: fixed; right: 1.5rem; top: 5rem; width: 20rem; font-size: 1.2rem; background: #0b0b14cc; padding: 1rem; border-radius: 16px; }
+.freeze-banner { position: fixed; top: 3.5rem; left: 50%; transform: translateX(-50%); z-index: 11; background: #0b2a40; border: 1px solid #9be7ff; color: #e6faff; padding: .7rem 1.1rem; border-radius: 12px; font-weight: 800; box-shadow: 0 0 30px #7fdcff99; text-align: center; max-width: 92vw; animation: drop .3s ease-out; }
+.freeze-banner.huge { font-size: 3rem; top: 8rem; padding: 1.2rem 2.5rem; }
+.tap.frozen { background: linear-gradient(135deg, #bfeeff, #6aa8d8); color: #0b2a40; box-shadow: 0 0 50px #9be7ffaa; filter: saturate(.7); }
+.charge { margin-top: .8rem; display: flex; flex-direction: column; gap: .5rem; align-items: center; }
+.charge-bar { display: flex; gap: .4rem; }
+.charge-bar i { width: 2.2rem; height: .6rem; border-radius: 6px; background: #ffffff22; }
+.charge-bar i.on { background: #9be7ff; box-shadow: 0 0 10px #9be7ff; }
+.freeze-btn { padding: .8rem 1.2rem; border-radius: 14px; font-weight: 900; color: #04202e; background: linear-gradient(90deg, #d8f6ff, #7fdcff); box-shadow: 0 0 24px #7fdcffcc; animation: glow 1.4s ease-in-out infinite alternate; }
+.freeze-btn:disabled { opacity: .4; animation: none; }
+@keyframes glow { to { box-shadow: 0 0 40px #bff1ff; } }
+.rope-card { position: relative; }
+.ice { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2; pointer-events: none; background: linear-gradient(135deg, #bff1ff88, #7fdcff55); backdrop-filter: blur(2px); border: 2px solid #e6faffaa; border-radius: 16px; box-shadow: inset 0 0 40px #e6faffaa; }
+.ice.left { left: 0; }
+.ice.right { right: 0; }

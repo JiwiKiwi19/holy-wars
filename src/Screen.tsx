@@ -34,8 +34,9 @@ export default function Screen() {
         <div className="online"><i /> {online} online</div>
       </header>
       {live.toast && <div className="toast huge">{live.toast}</div>}
+      {live.banner && <div className="freeze-banner huge">{live.banner.text}</div>}
       <div className="screen-main">
-        <Rope war={live.war} left={live.left} right={live.right} pulse={live.pulse} big />
+        <Rope war={live.war} left={live.left} right={live.right} pulse={live.pulse} big frozen={live.frozenSide} />
         <Leaderboard board={live.board} title="Hall of Fame" />
       </div>
       <footer>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Rope from './Rope'
 import Leaderboard, { MyRank } from './Leaderboard'
 import { useAuth } from './lib/auth'
@@ -22,6 +22,20 @@ export default function Phone() {
   const live = useLive(warId, side)
   const online = usePresence(warId, side)
   const { war } = live
+  const [now, setNow] = useState(Date.now())
+  const [cool, setCool] = useState(0)
+  const frozen = now < live.frozenUntil
+  useEffect(() => {
+    if (live.frozenUntil <= Date.now() && cool <= Date.now()) return
+    const t = window.setInterval(() => setNow(Date.now()), 200)
+    return () => window.clearInterval(t)
+  }, [live.frozenUntil, cool])
+  const doFreeze = async () => {
+    setCool(Date.now() + 10000)
+    setNow(Date.now())
+    const err = await live.freeze()
+    if (err) setCool(0)
+  }
 
   const pick = (id: string) => {
     setWarId(id)
@@ -52,6 +66,7 @@ export default function Phone() {
       </header>
       <p className="tagline">Tabs vs Spaces, settled live. Pick a side, mash the button.</p>
       {auth !== 'ready' && <div className="connecting">{auth === 'connecting' ? 'connecting...' : 'read-only (offline)'}</div>}
+      {live.banner && <div className="freeze-banner">{live.banner.text}</div>}
       {live.toast && <div className="toast">{live.toast}</div>}
       <div className="chips">
         {DEFAULT_WARS.map((w) => (
@@ -60,7 +75,7 @@ export default function Phone() {
           </button>
         ))}
       </div>
-      <Rope war={war} left={live.left} right={live.right} pulse={live.pulse} />
+      <Rope war={war} left={live.left} right={live.right} pulse={live.pulse} frozen={live.frozenSide} />
       {side === null ? (
         <div className="picker">
           <button className="pick left" onClick={() => choose('left')}>Team {war.left_label}</button>
@@ -76,16 +91,27 @@ export default function Phone() {
           )}
           <button
             key={pop}
-            className={`tap ${side}`}
+            className={`tap ${side}${frozen ? ' frozen' : ''}`}
             onPointerDown={(e) => {
               e.preventDefault()
+              if (frozen) return
               live.tap()
               setPop((p) => p + 1)
             }}
           >
-            TAP
-            <small>for {side === 'left' ? war.left_label : war.right_label}</small>
+            {frozen ? `❄️ ${Math.max(0, Math.ceil((live.frozenUntil - now) / 1000))}` : 'TAP'}
+            <small>{frozen ? 'frozen!' : 'for'} {side === 'left' ? war.left_label : war.right_label}</small>
           </button>
+          <div className="charge">
+            <div className="charge-bar">
+              {[0, 1, 2].map((i) => <i key={i} className={i < live.charges ? 'on' : ''} />)}
+            </div>
+            {live.charges >= 1 && (
+              <button className="freeze-btn" disabled={now < cool} onClick={() => void doFreeze()}>
+                ❄️ FREEZE Team {side === 'left' ? war.right_label : war.left_label}
+              </button>
+            )}
+          </div>
           <button className="switch" onClick={() => setSide(null)}>switch side</button>
         </div>
       )}

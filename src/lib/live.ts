@@ -15,7 +15,17 @@ export interface BoardRow {
   is_me: boolean
 }
 
+export interface Banner {
+  text: string
+  side: Side
+}
+
 export interface Live {
+  charges: number
+  frozenUntil: number
+  frozenSide: Side | null
+  banner: Banner | null
+  freeze: () => Promise<string | null>
   board: BoardRow[]
   war: War
   left: number
@@ -30,6 +40,11 @@ export function useLive(warId: string, side: Side | null): Live {
   const [wars, setWars] = useState<War[]>(DEFAULT_WARS)
   const [totals, setTotals] = useState({ left: 0, right: 0 })
   const [board, setBoard] = useState<BoardRow[]>([])
+  const [charges, setCharges] = useState(0)
+  const [frozenUntil, setFrozenUntil] = useState(0)
+  const [frozenSide, setFrozenSide] = useState<Side | null>(null)
+  const [banner, setBanner] = useState<Banner | null>(null)
+  const frozenRef = useRef(0)
   const [pulse, setPulse] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
   const pending = useRef({ left: 0, right: 0 })
@@ -64,6 +79,10 @@ export function useLive(warId: string, side: Side | null): Live {
           supabase.from('wars').select('*'),
           supabase.rpc('leaderboard', { p_war: warId, p_limit: 50 }),
         ])
+        if (sideRef.current) {
+          const c = await supabase.rpc('my_charge')
+          if (!dead && typeof c.data === 'number') setCharges(c.data)
+        }
         if (!dead && Array.isArray(lb.data))
           setBoard((lb.data as BoardRow[]).map((r) => ({ ...r, taps: Number(r.taps) })))
         if (error || !data || dead) return
@@ -109,6 +128,26 @@ export function useLive(warId: string, side: Side | null): Live {
       const s = (payload as { side?: Side }).side
       if (s === 'left' || s === 'right') showBot(s)
     })
+    ch.on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'events', filter: `war_id=eq.${warId}` },
+      ({ new: ev }) => {
+        const e = ev as { actor_nick: string; actor_side: Side; target_side: Side; expires_at: string }
+        const ms = Math.min(new Date(e.expires_at).getTime() - Date.now(), 3500)
+        if (ms <= 0 && Date.now() - new Date(e.expires_at).getTime() > 5000) return
+        const w = warsRef.current.find((x) => x.id === warId)
+        const label = e.target_side === 'left' ? w?.left_label : w?.right_label
+        setBanner({ text: `❄️ ${e.actor_nick} froze Team ${label ?? e.target_side}!`, side: e.target_side })
+        window.setTimeout(() => setBanner(null), 3000)
+        setFrozenSide(e.target_side)
+        window.setTimeout(() => setFrozenSide(null), Math.max(ms, 1000))
+        if (sideRef.current === e.target_side && ms > 0) {
+          frozenRef.current = Date.now() + ms
+          setFrozenUntil(frozenRef.current)
+          navigator.vibrate?.([30, 40, 30])
+        }
+      },
+    )
     ch.subscribe()
 
     const send = async (s: Side, n: number, retry: boolean): Promise<void> => {
@@ -155,14 +194,21 @@ export function useLive(warId: string, side: Side | null): Live {
 
   const tap = useCallback(() => {
     const s = sideRef.current
-    if (!s) return
+    if (!s || Date.now() < frozenRef.current) return
     pending.current[s] += 1
     setTotals((t) => ({ ...t, [s]: t[s] + 1 }))
     setPulse((x) => x + 1)
     navigator.vibrate?.(10)
   }, [])
 
-  return { board, war, left: totals.left, right: totals.right, pulse, toast, tap }
+  const freeze = useCallback(async (): Promise<string | null> => {
+    const { error } = await supabase.rpc('use_freeze', { p_war: warId })
+    if (error) return error.message
+    setCharges((c) => Math.max(0, c - 1))
+    return null
+  }, [warId])
+
+  return { charges, frozenUntil, frozenSide, banner, freeze, board, war, left: totals.left, right: totals.right, pulse, toast, tap }
 }
 
 /** Global presence: count of connected clients. */
