@@ -10,7 +10,7 @@ interface Props {
 
 /** Knot position 0..100 (%) from tanh of the normalized diff. */
 export function knotPos(left: number, right: number): number {
-  const scale = Math.max((left + right) * 0.4, 200)
+  const scale = Math.max((left + right) * 0.4, 25)
   return 50 + 44 * Math.tanh((right - left) / scale)
 }
 
