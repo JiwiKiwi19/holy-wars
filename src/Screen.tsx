@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Rope from './Rope'
 import Leaderboard from './Leaderboard'
+import { VerdictBanner, VerdictInfo } from './Verdict'
 import { useAuth } from './lib/auth'
 import { useLive, usePresence } from './lib/live'
 import { DEFAULT_WARS } from './lib/wars'
@@ -35,8 +36,12 @@ export default function Screen() {
       </header>
       {live.toast && <div className="toast huge">{live.toast}</div>}
       {live.banner && <div className="freeze-banner huge">{live.banner.text}</div>}
+      <VerdictBanner text={live.verdict} big />
       <div className="screen-main">
-        <Rope war={live.war} left={live.left} right={live.right} pulse={live.pulse} big frozen={live.frozenSide} />
+        <div style={{ flex: 1 }}>
+          <Rope war={live.war} left={live.left} right={live.right} pulse={live.pulse} big frozen={live.frozenSide} />
+          <VerdictInfo war={live.war} tally={live.tally} big />
+        </div>
         <Leaderboard board={live.board} title="Hall of Fame" />
       </div>
       <footer>

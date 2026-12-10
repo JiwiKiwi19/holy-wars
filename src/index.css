@@ -102,3 +102,10 @@ header { display: flex; justify-content: space-between; align-items: center; }
 .ice { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2; pointer-events: none; background: linear-gradient(135deg, #bff1ff88, #7fdcff55); backdrop-filter: blur(2px); border: 2px solid #e6faffaa; border-radius: 16px; box-shadow: inset 0 0 40px #e6faffaa; }
 .ice.left { left: 0; }
 .ice.right { right: 0; }
+
+.verdict-banner { position: fixed; top: 6rem; left: 50%; transform: translateX(-50%); z-index: 12; background: linear-gradient(90deg, #ff7a3d, #7c5cff); color: #fff; padding: .8rem 1.1rem; border-radius: 12px; font-weight: 900; text-align: center; max-width: 92vw; box-shadow: 0 0 36px #b794f6cc; animation: drop .3s ease-out; }
+.verdict-banner.huge { font-size: 4rem; top: 14rem; padding: 1.5rem 3rem; border-radius: 24px; }
+.verdict-info { text-align: center; margin: .5rem 0; font-weight: 800; font-size: .9rem; display: flex; flex-direction: column; gap: .2rem; }
+.verdict-info .countdown { opacity: .75; font-variant-numeric: tabular-nums; }
+.verdict-info.huge { font-size: 2.6rem; margin: 0; }
+.verdict-info.huge .countdown { font-size: 3.2rem; }

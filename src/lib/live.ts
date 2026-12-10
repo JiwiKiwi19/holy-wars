@@ -20,7 +20,14 @@ export interface Banner {
   side: Side
 }
 
+export interface Tally {
+  left: number
+  right: number
+}
+
 export interface Live {
+  verdict: string | null
+  tally: Tally | null
   charges: number
   frozenUntil: number
   frozenSide: Side | null
@@ -44,6 +51,8 @@ export function useLive(warId: string, side: Side | null): Live {
   const [frozenUntil, setFrozenUntil] = useState(0)
   const [frozenSide, setFrozenSide] = useState<Side | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
+  const [verdict, setVerdict] = useState<string | null>(null)
+  const [tally, setTally] = useState<Tally | null>(null)
   const frozenRef = useRef(0)
   const [pulse, setPulse] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
@@ -67,6 +76,7 @@ export function useLive(warId: string, side: Side | null): Live {
   useEffect(() => {
     setTotals({ left: 0, right: 0 })
     setBoard([])
+    setTally(null)
   }, [warId])
 
   // reconcile with DB
@@ -79,6 +89,17 @@ export function useLive(warId: string, side: Side | null): Live {
           supabase.from('wars').select('*'),
           supabase.rpc('leaderboard', { p_war: warId, p_limit: 50 }),
         ])
+        try {
+          const tl = await supabase.rpc('verdict_tally')
+          if (!dead && !tl.error && Array.isArray(tl.data)) {
+            const row = (tl.data as { war_id: string; left_wins: number; right_wins: number }[]).find(
+              (r) => r.war_id === warId,
+            )
+            setTally(row ? { left: Number(row.left_wins), right: Number(row.right_wins) } : null)
+          } else if (!dead) setTally(null)
+        } catch {
+          if (!dead) setTally(null)
+        }
         if (sideRef.current) {
           const c = await supabase.rpc('my_charge')
           if (!dead && typeof c.data === 'number') setCharges(c.data)
@@ -148,6 +169,22 @@ export function useLive(warId: string, side: Side | null): Live {
         }
       },
     )
+    ch.on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'verdicts' },
+      ({ new: v }) => {
+        const r = v as { war_id: string; winner_side: Side; left_delta: number; right_delta: number }
+        const w = warsRef.current.find((x) => x.id === r.war_id)
+        if (!w || (r.winner_side !== 'left' && r.winner_side !== 'right')) return
+        const lw = r.winner_side === 'left'
+        const win = lw ? w.left_label : w.right_label
+        const lose = lw ? w.right_label : w.left_label
+        const wd = Number(lw ? r.left_delta : r.right_delta)
+        const ld = Number(lw ? r.right_delta : r.left_delta)
+        setVerdict(`\u2696\ufe0f VERDICT: ${win} beats ${lose}  (+${wd} to +${ld})`)
+        window.setTimeout(() => setVerdict(null), 5000)
+      },
+    )
     ch.subscribe()
 
     const send = async (s: Side, n: number, retry: boolean): Promise<void> => {
@@ -208,7 +245,7 @@ export function useLive(warId: string, side: Side | null): Live {
     return null
   }, [warId])
 
-  return { charges, frozenUntil, frozenSide, banner, freeze, board, war, left: totals.left, right: totals.right, pulse, toast, tap }
+  return { verdict, tally, charges, frozenUntil, frozenSide, banner, freeze, board, war, left: totals.left, right: totals.right, pulse, toast, tap }
 }
 
 /** Global presence: count of connected clients. */

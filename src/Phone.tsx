@@ -3,6 +3,7 @@ import Rope from './Rope'
 import Leaderboard, { MyRank } from './Leaderboard'
 import { useAuth } from './lib/auth'
 import { ensureSession, supabase } from './lib/supabase'
+import { VerdictBanner, VerdictInfo } from './Verdict'
 import { useLive, usePresence } from './lib/live'
 import { DEFAULT_WARS, type Side } from './lib/wars'
 
@@ -67,6 +68,7 @@ export default function Phone() {
       <p className="tagline">Tabs vs Spaces, settled live. Pick a side, mash the button.</p>
       {auth !== 'ready' && <div className="connecting">{auth === 'connecting' ? 'connecting...' : 'read-only (offline)'}</div>}
       {live.banner && <div className="freeze-banner">{live.banner.text}</div>}
+      <VerdictBanner text={live.verdict} />
       {live.toast && <div className="toast">{live.toast}</div>}
       <div className="chips">
         {DEFAULT_WARS.map((w) => (
@@ -76,6 +78,7 @@ export default function Phone() {
         ))}
       </div>
       <Rope war={war} left={live.left} right={live.right} pulse={live.pulse} frozen={live.frozenSide} />
+      <VerdictInfo war={war} tally={live.tally} />
       {side === null ? (
         <div className="picker">
           <button className="pick left" onClick={() => choose('left')}>Team {war.left_label}</button>
