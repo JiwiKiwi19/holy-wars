@@ -1,9 +1,21 @@
 import { useState } from 'react'
 import Rope from './Rope'
+import Leaderboard, { MyRank } from './Leaderboard'
+import { useAuth } from './lib/auth'
+import { ensureSession, supabase } from './lib/supabase'
 import { useLive, usePresence } from './lib/live'
 import { DEFAULT_WARS, type Side } from './lib/wars'
 
+const ADJ = ['Spicy', 'Salty', 'Caffeinated', 'Feral', 'Sleepy', 'Turbo', 'Unhinged', 'Holy']
+const randomNick = (label: string) => {
+  const base = `${ADJ[Math.floor(Math.random() * ADJ.length)]} ${label}er`.slice(0, 12)
+  return `${base}-${Math.floor(Math.random() * 90 + 10)}`.slice(0, 16)
+}
+
 export default function Phone() {
+  const auth = useAuth()
+  const [nick, setNick] = useState('')
+  const [fighting, setFighting] = useState(false)
   const [warId, setWarId] = useState(DEFAULT_WARS[0].id)
   const [side, setSide] = useState<Side | null>(null)
   const [pop, setPop] = useState(0)
@@ -14,6 +26,22 @@ export default function Phone() {
   const pick = (id: string) => {
     setWarId(id)
     setSide(null)
+    setFighting(false)
+  }
+
+  const choose = (s: Side) => {
+    setSide(s)
+    setNick(randomNick(s === 'left' ? war.left_label : war.right_label))
+    setFighting(false)
+  }
+
+  const fight = async () => {
+    setFighting(true)
+    if (await ensureSession()) {
+      const { error } = await supabase.rpc('set_nickname', { p_nick: nick })
+      if (error && /auth required/i.test(error.message) && (await ensureSession(true)))
+        await supabase.rpc('set_nickname', { p_nick: nick })
+    }
   }
 
   return (
@@ -23,6 +51,7 @@ export default function Phone() {
         <div className="online"><i /> {online} online</div>
       </header>
       <p className="tagline">Tabs vs Spaces, settled live. Pick a side, mash the button.</p>
+      {auth !== 'ready' && <div className="connecting">{auth === 'connecting' ? 'connecting...' : 'read-only (offline)'}</div>}
       {live.toast && <div className="toast">{live.toast}</div>}
       <div className="chips">
         {DEFAULT_WARS.map((w) => (
@@ -34,11 +63,17 @@ export default function Phone() {
       <Rope war={war} left={live.left} right={live.right} pulse={live.pulse} />
       {side === null ? (
         <div className="picker">
-          <button className="pick left" onClick={() => setSide('left')}>Team {war.left_label}</button>
-          <button className="pick right" onClick={() => setSide('right')}>Team {war.right_label}</button>
+          <button className="pick left" onClick={() => choose('left')}>Team {war.left_label}</button>
+          <button className="pick right" onClick={() => choose('right')}>Team {war.right_label}</button>
         </div>
       ) : (
         <div className="tapzone">
+          {!fighting && (
+            <div className="nickrow">
+              <input value={nick} maxLength={16} onChange={(e) => setNick(e.target.value)} aria-label="Nickname" />
+              <button className="fight" disabled={!nick.trim()} onClick={() => void fight()}>Fight</button>
+            </div>
+          )}
           <button
             key={pop}
             className={`tap ${side}`}
@@ -54,6 +89,8 @@ export default function Phone() {
           <button className="switch" onClick={() => setSide(null)}>switch side</button>
         </div>
       )}
+      <MyRank board={live.board} />
+      <Leaderboard board={live.board} title="Top fighters" />
     </div>
   )
 }

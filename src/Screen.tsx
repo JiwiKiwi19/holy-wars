@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Rope from './Rope'
+import Leaderboard from './Leaderboard'
+import { useAuth } from './lib/auth'
 import { useLive, usePresence } from './lib/live'
 import { DEFAULT_WARS } from './lib/wars'
 
@@ -10,6 +12,7 @@ export default function Screen() {
   const [idx, setIdx] = useState(0)
   const [qr, setQr] = useState('')
   const warId = DEFAULT_WARS[idx].id
+  useAuth()
   const live = useLive(warId, null)
   const online = usePresence(null, null)
 
@@ -33,6 +36,7 @@ export default function Screen() {
       {live.toast && <div className="toast huge">{live.toast}</div>}
       <div className="screen-main">
         <Rope war={live.war} left={live.left} right={live.right} pulse={live.pulse} big />
+        <Leaderboard board={live.board} title="Hall of Fame" />
       </div>
       <footer>
         <div className="dots">

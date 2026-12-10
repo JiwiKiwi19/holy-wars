@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { supabase, hasBackend } from './supabase'
+import { supabase, hasBackend, ensureSession } from './supabase'
 import { DEFAULT_WARS, type Side, type War } from './wars'
 
 const FLUSH_MS = 2000
 const MAX_PER_WINDOW = 24 // > 12 taps/sec sustained over the 2s window => bot
 const RECONCILE_MS = 3000
 
+export interface BoardRow {
+  nickname: string
+  side: Side
+  taps: number
+  flagged: boolean
+  is_me: boolean
+}
+
 export interface Live {
+  board: BoardRow[]
   war: War
   left: number
   right: number
@@ -20,6 +29,7 @@ export interface Live {
 export function useLive(warId: string, side: Side | null): Live {
   const [wars, setWars] = useState<War[]>(DEFAULT_WARS)
   const [totals, setTotals] = useState({ left: 0, right: 0 })
+  const [board, setBoard] = useState<BoardRow[]>([])
   const [pulse, setPulse] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
   const pending = useRef({ left: 0, right: 0 })
@@ -41,6 +51,7 @@ export function useLive(warId: string, side: Side | null): Live {
   // reset when switching war
   useEffect(() => {
     setTotals({ left: 0, right: 0 })
+    setBoard([])
   }, [warId])
 
   // reconcile with DB
@@ -49,7 +60,12 @@ export function useLive(warId: string, side: Side | null): Live {
     let dead = false
     const load = async () => {
       try {
-        const { data, error } = await supabase.from('wars').select('*')
+        const [{ data, error }, lb] = await Promise.all([
+          supabase.from('wars').select('*'),
+          supabase.rpc('leaderboard', { p_war: warId, p_limit: 50 }),
+        ])
+        if (!dead && Array.isArray(lb.data))
+          setBoard((lb.data as BoardRow[]).map((r) => ({ ...r, taps: Number(r.taps) })))
         if (error || !data || dead) return
         const rows = (data as War[]).map((r) => ({
           ...r,
@@ -95,6 +111,25 @@ export function useLive(warId: string, side: Side | null): Live {
     })
     ch.subscribe()
 
+    const send = async (s: Side, n: number, retry: boolean): Promise<void> => {
+      try {
+        const { data, error } = await supabase.rpc('add_taps', { p_war: warId, p_side: s, p_n: n })
+        if (error) {
+          if (retry && /auth required/i.test(error.message) && (await ensureSession(true)))
+            await send(s, n, false)
+          return
+        }
+        // server is the source of truth: flagged and clipped this batch => announce the bot
+        const r = data as { accepted?: number; flagged?: boolean } | null
+        if (r?.flagged && (r.accepted ?? n) < n) {
+          showBot(s)
+          void ch.send({ type: 'broadcast', event: 'bot', payload: { side: s } })
+        }
+      } catch {
+        /* network error: drop this batch */
+      }
+    }
+
     const flush = () => {
       for (const s of ['left', 'right'] as Side[]) {
         let n = pending.current[s]
@@ -105,7 +140,7 @@ export function useLive(warId: string, side: Side | null): Live {
           showBot(s)
           void ch.send({ type: 'broadcast', event: 'bot', payload: { side: s } })
         }
-        void supabase.rpc('add_taps', { p_war: warId, p_side: s, p_n: n }).then(() => {}, () => {})
+        void send(s, n, true)
         void ch.send({ type: 'broadcast', event: 'taps', payload: { side: s, n } })
       }
     }
@@ -127,7 +162,7 @@ export function useLive(warId: string, side: Side | null): Live {
     navigator.vibrate?.(10)
   }, [])
 
-  return { war, left: totals.left, right: totals.right, pulse, toast, tap }
+  return { board, war, left: totals.left, right: totals.right, pulse, toast, tap }
 }
 
 /** Global presence: count of connected clients. */
